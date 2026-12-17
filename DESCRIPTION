@@ -1,0 +1,27 @@
+Package: Rclass
+Type: Package
+Title: Tidy TCGA Clinical Data and Plot Survival Curves
+Version: 0.1.0
+Authors@R: 
+    person("Jhen-Hao", "Jhan", email = "ghostdeityj@gmail.com",
+           role = c("aut", "cre", "cph"))
+Description: Cleans the clinical patient table exported from The Cancer
+    Genome Atlas (TCGA) and draws publication-ready Kaplan-Meier survival
+    curves, with support for subgroup and sensitivity analyses.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+Imports:
+    ggplot2,
+    ggsurvfit,
+    rlang,
+    stats,
+    survival,
+    utils
+Suggests:
+    knitr,
+    rmarkdown,
+    testthat (>= 3.0.0)
+VignetteBuilder: knitr
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.2

@@ -1,0 +1,138 @@
+---
+title: "Survival analysis of TCGA bladder and kidney cancer with Rclass"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Survival analysis of TCGA bladder and kidney cancer with Rclass}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>",
+  fig.width = 7,
+  fig.height = 6
+)
+```
+
+```{r setup}
+library(Rclass)
+```
+
+This vignette walks through the whole workflow of Rclass with two cancers
+from The Cancer Genome Atlas (TCGA): bladder urothelial carcinoma
+(`BLCA_TCGA`) and kidney renal clear cell carcinoma (`KIRC_TCGA`).
+
+1. Tidy the clinical patient table.
+2. Draw Kaplan-Meier curves.
+3. Compare stage III-IV with stage I-II in subgroups (forest plot).
+4. Check the result with sensitivity analyses.
+
+## 1. Tidy the clinical data
+
+The package includes an extract of the TCGA clinical patient table with the
+BLCA and KIRC patients. To use the full table downloaded from TCGA, pass its
+path instead.
+
+```{r}
+file <- system.file("extdata", "tcga_blca_kirc_clinical.txt",
+                    package = "Rclass")
+blca <- tidy_tcga_clinical(file, project = "BLCA_TCGA")
+kirc <- tidy_tcga_clinical(file, project = "KIRC_TCGA")
+
+head(blca)
+```
+
+Patients whose survival data cannot be used (for example a negative
+follow-up time) are kept, but their survival time is set to `NA` and the
+reason is stored in `os_note`:
+
+```{r}
+table(blca$os_note, useNA = "ifany")
+```
+
+Pathologic stage by cancer:
+
+```{r}
+table(blca$stage_group, useNA = "ifany")
+table(kirc$stage_group, useNA = "ifany")
+```
+
+Only two BLCA patients have stage I disease, because the TCGA bladder cohort
+consists mainly of muscle-invasive tumours.
+
+For the comparisons below we group stage into I-II versus III-IV:
+
+```{r}
+add_stage_2grp <- function(x) {
+  x$stage_2grp <- factor(
+    ifelse(x$stage_group %in% c("III", "IV"), "III-IV",
+           ifelse(x$stage_group %in% c("I", "II"), "I-II", NA)),
+    levels = c("I-II", "III-IV")
+  )
+  x
+}
+blca <- add_stage_2grp(blca)
+kirc <- add_stage_2grp(kirc)
+```
+
+## 2. Kaplan-Meier curves
+
+```{r}
+plot_km(blca, group = "stage_group",
+        title = "TCGA-BLCA overall survival by stage")
+```
+
+```{r}
+plot_km(kirc, group = "stage_group",
+        title = "TCGA-KIRC overall survival by stage")
+```
+
+`plot_km()` returns a ggplot object, so it can be changed with ggplot2
+functions or saved with `ggplot2::ggsave()`.
+
+## 3. Subgroup analysis
+
+`subgroup_cox()` estimates the hazard ratio of stage III-IV versus I-II in
+the whole cohort and within each subgroup, and tests for interaction.
+
+```{r}
+blca_sub <- subgroup_cox(blca, exposure = "stage_2grp",
+                         subgroups = c("sex", "age"))
+print(blca_sub, digits = 3)
+```
+
+```{r, fig.height = 3}
+plot_forest(blca_sub, title = "TCGA-BLCA: stage III-IV vs I-II")
+```
+
+```{r, fig.height = 3}
+kirc_sub <- subgroup_cox(kirc, exposure = "stage_2grp",
+                         subgroups = c("sex", "age"))
+plot_forest(kirc_sub, title = "TCGA-KIRC: stage III-IV vs I-II")
+```
+
+Subgroup analyses are exploratory: with many subgroups, some interaction
+p-values will be small by chance.
+
+`stage_group` is not used as a subgroup here because the exposure is
+defined from it. `tumor_status` is also not suitable, because TCGA records
+it at the last contact, after the outcome may have occurred.
+
+## 4. Sensitivity analysis
+
+`sensitivity_cox()` repeats the comparison adjusted for age and sex, and
+after excluding patients with less than 30 days of follow-up, who may have
+died of perioperative causes.
+
+```{r}
+print(sensitivity_cox(blca, exposure = "stage_2grp"), digits = 3)
+print(sensitivity_cox(kirc, exposure = "stage_2grp"), digits = 3)
+```
+
+## Session information
+
+```{r}
+sessionInfo()
+```
